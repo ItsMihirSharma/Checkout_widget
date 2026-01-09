@@ -1,0 +1,186 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Web3Pay Checkout - Test Page</title>
+    <style>
+        body {
+            font-family: system-ui, -apple-system, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #f3f4f6;
+        }
+
+        .container {
+            background: white;
+            padding: 40px;
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+
+        h1 {
+            color: #1f2937;
+            margin-bottom: 10px;
+        }
+
+        p {
+            color: #6b7280;
+            margin-bottom: 30px;
+        }
+
+        button {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 16px 32px;
+            font-size: 16px;
+            font-weight: 600;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+
+        button:hover {
+            background: #2563eb;
+        }
+
+        .result {
+            margin-top: 30px;
+            padding: 20px;
+            background: #f9fafb;
+            border-radius: 8px;
+            border: 1px solid #e5e7eb;
+            display: none;
+        }
+
+        .result.show {
+            display: block;
+        }
+
+        .success {
+            background: #ecfdf5;
+            border-color: #10b981;
+            color: #065f46;
+        }
+
+        .error {
+            background: #fef2f2;
+            border-color: #ef4444;
+            color: #991b1b;
+        }
+
+        pre {
+            background: #1f2937;
+            color: #f3f4f6;
+            padding: 15px;
+            border-radius: 6px;
+            overflow-x: auto;
+            font-size: 12px;
+        }
+
+        .info {
+            background: #eff6ff;
+            border: 1px solid #3b82f6;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+        }
+
+        .info code {
+            background: #dbeafe;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <h1>🚀 Web3Pay Checkout Test</h1>
+        <p>Click the button below to open the checkout widget in a new window</p>
+
+        <div class="info">
+            <strong>📝 Merchant Configuration:</strong><br>
+            Merchant Wallet: <code>0xC3B90B316627c195844FC99AC902953a628CFA24</code><br>
+            <small>(Loaded from merchant-backend/.env)</small>
+        </div>
+
+        <button onclick="openCheckout()">Pay $10.00 with Crypto</button>
+
+        <div id="result" class="result">
+            <h3>Payment Result:</h3>
+            <pre id="resultData"></pre>
+        </div>
+    </div>
+
+    <script>
+        // Merchant wallet address from backend .env
+        const MERCHANT_WALLET = '0xC3B90B316627c195844FC99AC902953a628CFA24';
+
+        function openCheckout() {
+            // Build checkout URL with parameters
+            const checkoutUrl = new URL('http://localhost:5176');
+
+            checkoutUrl.searchParams.set('orderId', 'TEST-' + Date.now());
+            checkoutUrl.searchParams.set('amount', '10.00');
+            checkoutUrl.searchParams.set('merchantId', MERCHANT_WALLET); // Use merchant wallet from .env
+            checkoutUrl.searchParams.set('currency', 'USD');
+            checkoutUrl.searchParams.set('returnUrl', window.location.origin);
+
+            // Add items
+            const items = JSON.stringify([
+                { name: 'Test Product', quantity: 1, price: 10.00 }
+            ]);
+            checkoutUrl.searchParams.set('items', items);
+
+            // Open checkout in new window
+            const checkoutWindow = window.open(
+                checkoutUrl.toString(),
+                'web3pay-checkout',
+                'width=600,height=900,scrollbars=yes'
+            );
+
+            if (!checkoutWindow) {
+                alert('Please allow popups for this site');
+            }
+        }
+
+        // Listen for messages from checkout window
+        window.addEventListener('message', (event) => {
+            console.log('Received message:', event.data);
+
+            const resultDiv = document.getElementById('result');
+            const resultData = document.getElementById('resultData');
+
+            resultDiv.classList.remove('success', 'error');
+            resultDiv.classList.add('show');
+
+            if (event.data.type === 'PAYMENT_SUCCESS') {
+                resultDiv.classList.add('success');
+                resultData.textContent = JSON.stringify(event.data.data, null, 2);
+
+                // Show success notification
+                alert('✅ Payment Successful!\n\nTransaction: ' + event.data.data.transactionHash);
+            }
+            else if (event.data.type === 'PAYMENT_ERROR') {
+                resultDiv.classList.add('error');
+                resultData.textContent = JSON.stringify(event.data.data, null, 2);
+
+                // Show error notification
+                alert('❌ Payment Failed\n\n' + event.data.data.error);
+            }
+            else if (event.data.type === 'PAYMENT_CANCELLED') {
+                resultDiv.classList.add('error');
+                resultData.textContent = 'Payment was cancelled by user';
+
+                alert('⚠️ Payment Cancelled');
+            }
+        });
+    </script>
+</body>
+
+</html>
